@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Plot Luck — movie &amp; series recommendations by mood</title>
+<meta name="description" content="Plot Luck finds your next movie or series by mood, time, company and streaming plans. Chat with Obi and get picks with trailers, age ratings and where to watch.">
+<meta property="og:title" content="Plot Luck — To Watch or Not to Watch">
+<meta property="og:description" content="Tell Obi your mood, time and plans. Get movie and series picks with trailers and where to stream them.">
+<meta property="og:type" content="website"><meta name="theme-color" content="#e8336d">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a friendly cinema usher, quick and opinionated
+   IDEA: the box-office window — you answer a few questions, you get tickets
+   PICTURE: the chat itself, with picks handed over as ticket stubs
+   COLOUR and TYPE: ticket pink + plum ink + teal stub; Anton marquee titles, DM Sans body
+   LAYOUT: chat as the main panel, a "your ticket" profile beside it; stacks below 860px */
+:root{color-scheme:light dark;--bg:light-dark(#fbeef2,#170b1b);--ink:light-dark(#2a1030,#f6e9f0);--mut:light-dark(#76586f,#b9a0b3);--card:light-dark(#fff,#24142a);--line:light-dark(#ecd3dc,#3a2440);--pink:#e8336d;--pinks:light-dark(#fde0ea,#3d1426);--teal:light-dark(#0b7d77,#3cc7bd);--teals:light-dark(#d9f2ef,#10302e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "DM Sans",system-ui,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+header{padding:22px max(4vw,16px) 6px;max-width:1240px;margin:auto;display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+h1{font:400 clamp(32px,5vw,46px)/1.05 Anton,Impact,sans-serif;margin:0;letter-spacing:.01em}
+h1 span{color:var(--pink)}
+header p{margin:0;color:var(--mut)}
+.st{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:14px;padding:6px 6px 6px 12px;border-radius:999px;background:var(--card);border:1px solid var(--line)}
+.st i{width:9px;height:9px;border-radius:50%;background:#c9a2b4}.st.on i{background:#1fb36b}
+.st button{min-height:36px;border:0;border-radius:999px;padding:0 14px;background:var(--teal);color:var(--card);font-weight:700;cursor:pointer}.st.on button{display:none}
+</style>
+<header><h1>PLOT LUCK<span>.</span></h1><p>To Watch or Not to Watch</p><div class="st" id="st"><i></i><span id="stt">Waking Obi…</span><button id="conn">Retry</button></div></header>
+
+<style>
+main{max-width:1240px;margin:auto;padding:10px max(4vw,16px) 40px;display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:22px;align-items:start}
+.chat{background:var(--card);border:1px solid var(--line);border-radius:22px;display:flex;flex-direction:column;height:min(80vh,760px);min-height:520px;box-shadow:0 18px 40px -24px rgb(80 10 40/.35)}
+#log>*{flex-shrink:0}
+#log{flex:1;overflow-y:auto;padding:20px;display:flex;flex-direction:column;gap:14px}
+.m{max-width:min(560px,88%);padding:11px 15px;border-radius:18px;white-space:pre-wrap;animation:pop .25s ease-out}
+.bot{align-self:flex-start;background:var(--pinks);border-bottom-left-radius:6px}
+.me{align-self:flex-end;background:var(--ink);color:var(--card);border-bottom-right-radius:6px}
+@keyframes pop{from{opacity:0;transform:translateY(6px)}}
+.chips{display:flex;flex-wrap:wrap;gap:8px;align-self:flex-start;max-width:100%}
+.chip{min-height:44px;padding:8px 15px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);cursor:pointer;transition:background .15s,border-color .15s}
+.chip:hover{border-color:var(--pink)}
+.chip[aria-pressed=true]{background:var(--pink);border-color:var(--pink);color:#fff}
+.chip.go{background:var(--teal);border-color:var(--teal);color:var(--card);font-weight:700}
+.chips.done .chip{pointer-events:none;opacity:.45}
+.chips.done .chip[aria-pressed=true]{opacity:1}
+.typing{align-self:flex-start;color:var(--mut);font-style:italic}
+form{display:flex;gap:8px;padding:12px;border-top:1px solid var(--line)}
+#q{flex:1;min-height:48px;border:1.5px solid var(--line);border-radius:999px;padding:0 18px;background:var(--bg);font-size:16px}
+.send{min-height:48px;padding:0 20px;border:0;border-radius:999px;background:var(--pink);color:#fff;font-weight:700;cursor:pointer}
+.send:disabled{opacity:.5;cursor:wait}
+</style>
+<main>
+<section class="chat" aria-label="Recommendation chat">
+  <div id="log" aria-live="polite"></div>
+  <form id="f"><input id="q" autocomplete="off" placeholder="Or just type — “something like Dark but lighter”…" aria-label="Message"><button class="send" id="sb">Send</button></form>
+</section>
+
+<style>
+.tix{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px 2px 10px;align-self:stretch}
+.tk{flex:0 0 min(270px,78%);scroll-snap-align:start;background:var(--card);border:1.5px solid var(--line);border-radius:16px;display:flex;flex-direction:column;overflow:hidden}
+.tk .top{padding:14px 15px 12px;flex:1;display:flex;flex-direction:column;gap:6px}
+.tk h3{font:400 22px/1.1 Anton,Impact,sans-serif;margin:0;letter-spacing:.01em}
+.meta{font-size:13px;color:var(--mut)}
+.tags{display:flex;gap:6px;flex-wrap:wrap}
+.tg{font-size:13px;padding:2px 9px;border-radius:999px;background:var(--teals);color:var(--teal);font-weight:700;white-space:nowrap}
+.tg.g{background:var(--pinks);color:var(--pink)}
+.wb{display:flex;align-items:center;justify-content:center;min-height:44px;margin-top:auto;border-radius:12px;background:var(--pink);color:#fff;font-weight:700;text-decoration:none;font-size:15px;padding:0 12px;text-align:center}.wb:hover{filter:brightness(1.08)}
+.tk h3 a{color:inherit;text-decoration:none}.tk h3 a:hover{text-decoration:underline}
+.sig{display:flex;flex-wrap:wrap;gap:5px;align-items:center;font-size:13px}
+.age{font-weight:700;border:1.5px solid currentColor;border-radius:6px;padding:0 6px;white-space:nowrap}
+.age.a0{color:var(--teal)}.age.a1{color:#b7791f}.age.a2{color:var(--pink)}
+.fl{max-width:100%;overflow-wrap:anywhere;padding:1px 8px;border-radius:999px;background:var(--bg);color:var(--mut);white-space:nowrap}
+.quip{align-self:center;text-align:center;font:400 19px/1.2 Anton,Impact,sans-serif;letter-spacing:.02em;color:var(--pink);margin:2px 0 4px;text-wrap:balance}
+.quip small{display:block;font:500 13px/1.4 "DM Sans",sans-serif;color:var(--mut);letter-spacing:0;margin-top:2px}
+.lk{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.ww{text-align:center;font-size:14px;font-weight:700;color:var(--teal);text-decoration:none;padding-top:2px}.ww:hover{text-decoration:underline}
+.why{font-size:15px;margin:2px 0 0}
+.stub{border-top:2px dashed var(--line);display:flex;position:relative}
+.stub::before,.stub::after{content:"";position:absolute;top:-9px;width:16px;height:16px;border-radius:50%;background:var(--bg)}
+.stub::before{left:-9px}.stub::after{right:-9px}
+.stub button{flex:1;min-height:44px;border:0;background:none;cursor:pointer;font-size:14px;font-weight:500}
+.stub button+button{border-left:1px solid var(--line)}
+.stub button:hover{background:var(--pinks)}
+.stub button[aria-pressed=true]{color:var(--pink);font-weight:700}
+</style>
+
+<style>
+aside{display:flex;flex-direction:column;gap:18px}
+.ticket{background:var(--ink);color:var(--card);border-radius:18px;padding:14px}
+.ticket h2,.wl h2{font:400 19px/1.1 Anton,Impact,sans-serif;margin:0 0 8px;letter-spacing:.02em}
+#prof{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.row{display:flex;flex-direction:column;gap:0;padding:6px 9px;border:0;border-radius:10px;background:color-mix(in srgb,var(--card) 9%,transparent);color:inherit;text-align:left;cursor:pointer;min-height:44px}
+.row:hover{background:color-mix(in srgb,var(--card) 17%,transparent)}
+.row b{font-weight:500;opacity:.65;font-size:13px;line-height:1.2}
+.row span{font-size:14px;font-weight:700;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar{display:flex;gap:6px;margin-top:8px;align-items:stretch}
+.bar select{flex:1;width:0;min-height:44px;background:transparent;border:1px solid color-mix(in srgb,var(--card) 35%,transparent);border-radius:10px;color:inherit;padding:0 8px;font-size:16px}
+.bar select option{color:#2a1030}
+.bar button{flex:none;padding:0 12px;min-height:44px;border-radius:10px;border:0;cursor:pointer;font-weight:700;font-size:14px}
+#go{background:var(--pink);color:#fff}
+#reset{background:transparent;color:inherit;border:1px solid color-mix(in srgb,var(--card) 35%,transparent)!important}
+.wl{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px}
+.wl ul{list-style:none;margin:0;padding:0}
+.wl li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line);font-size:15px}
+.wl li{justify-content:flex-start}
+.wl li a{flex:1;color:inherit;font-weight:700;text-decoration:none}.wl li a:hover{text-decoration:underline;color:var(--pink)}
+.wl li.dn a{text-decoration:line-through;opacity:.55;font-weight:500}
+.wl li button{border:0;background:none;color:var(--mut);cursor:pointer;min-width:40px;min-height:40px;font-size:16px}
+.ck{width:24px;height:24px;min-width:24px!important;min-height:24px!important;border:2px solid var(--line)!important;border-radius:7px;display:grid;place-items:center;padding:0;font-size:14px!important;color:#fff!important}
+.dn .ck{background:var(--teal)!important;border-color:var(--teal)!important}
+.fg{margin-top:10px;border:0;background:none;color:var(--mut);font-size:13px;cursor:pointer;padding:6px 0;min-height:32px;text-decoration:underline}.fg:empty{display:none}
+.wls{font-size:13px;color:var(--mut);margin:-4px 0 6px}
+.empty{color:var(--mut);font-size:15px;margin:0}
+.note{font-size:13px;color:var(--mut);margin:0}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}.chat{height:78vh}}
+@media(max-width:600px){header{padding-top:16px}main{padding-inline:10px}#log{padding:14px}.m{max-width:94%}}
+</style>
+<aside>
+  <div class="ticket">
+    <h2>YOUR TICKET</h2>
+    <div id="prof"></div>
+    <div class="bar"><select id="region" aria-label="Region for streaming availability"><option>India</option><option>United States</option><option>United Kingdom</option><option>Canada</option><option>Australia</option><option>Other</option></select><button id="go">Recommend</button><button id="reset">Reset</button></div>
+  </div>
+  <div class="wl"><h2>WATCHLIST</h2><p class="wls" id="wls"></p><ul id="wl"></ul><button id="forget" class="fg"></button></div>
+  <p class="note" id="mode">Streaming catalogs change often and differ by country — check the app before you settle in.</p>
+</aside>
+</main>
+
+<script>
+{
+const STEPS=[
+ {id:'kind',q:"Hi, I'm Obi 🎟 Let's find you something to watch. Movie or series?",o:['Movie','Series','Either']},
+ {id:'mood',m:1,q:'What mood are you in? Pick up to 3, then tap Done.',o:['Warm & Fuzzy','Tear-jerker','Mind-bending Madness','Edge of my Seat','Hot Chocolate Weather','Cuffing Season','Steamy Romance','Tween Drama','Epic Fables','Periodic Tales','Sci-fi Saga','Novel-ism','Dark & Darker','Gore Lore','Satire & Parody','Rollercoaster Ride','Happy Sweet Family','Big Girl Pants','Big Boy Band','Game-changers','Real-to-Reel','Heavy Hitters','Doomsday Popcorn','Boardroom Brawls','Spy Games']},
+ {id:'place',q:'Where are you watching?',o:['Couch, big TV','In bed, late night','Commute / phone','On a flight','Friends over','Family living room']},
+ {id:'time',q:'How much can you commit?',o:['Quick bite (≤30 min)','One movie night (~2 h)','A long epic is fine','Weekend binge','A show to live with']},
+ {id:'who',q:'Solo, or with company?',o:['Solo','With a partner','Group of friends','Family with kids']},
+ {id:'subs',q:'Which subscriptions do you have? Pick all that apply, then tap Done.',o:['Netflix','Prime Video','JioHotstar','SonyLIV','ZEE5','Apple TV+','Disney+','HBO Max','Hulu','Paramount+','Stan','Binge','BBC iPlayer','MUBI','Free / YouTube','Happy to rent'],m:1},
+ {id:'disc',q:'Crowd-pleaser or hidden gem?',o:['Mainstream hit','Hidden gem','Mix it up']},
+ {id:'lang',q:'Last one — any language preference?',o:['Any, subtitles fine','English','Hindi','Other Indian languages','World cinema']}
+];
+const LBL={kind:'Format',mood:'Mood',place:'Place',time:'Time',who:'Company',subs:'Plans',disc:'Discovery',lang:'Language'};
+const MOOD={'Warm & Fuzzy':'warm','Tear-jerker':'tear','Mind-bending Madness':'mind','Edge of my Seat':'edge','Hot Chocolate Weather':'cocoa','Cuffing Season':'cuff','Steamy Romance':'steam','Tween Drama':'tween','Epic Fables':'epic','Periodic Tales':'period','Sci-fi Saga':'scifi','Novel-ism':'novel','Dark & Darker':'dark','Gore Lore':'gore','Satire & Parody':'sat','Rollercoaster Ride':'ride','Happy Sweet Family':'fam','Big Girl Pants':'girl','Big Boy Band':'boy','Game-changers':'game','Real-to-Reel':'real','Heavy Hitters':'heavy','Doomsday Popcorn':'doom','Boardroom Brawls':'suits','Spy Games':'spy'};
+// Offline catalogue: k m/s, ep = runtime or episode minutes, b = commitment 2-5, f = family-safe, g = hidden gem, l = language
+const DB0=[
+ ['Laapataa Ladies',2024,'m',122,2,'fg cozy laugh think',1,0,'hi','Netflix','Two brides swapped on a train — a warm, sly village comedy.'],
+ ['12th Fail',2023,'m',147,3,'think cry fg',1,0,'hi','JioHotstar','A true-story underdog grinding toward the civil services.'],
+ ['Andhadhun',2018,'m',139,2,'thrill laugh',0,0,'hi','Netflix','A “blind” pianist witnesses a murder. Twist after twist.'],
+ ['Tumbbad',2018,'m',104,2,'scary thrill',0,1,'hi','Prime Video','Folk-horror about greed and a cursed treasure, gorgeously shot.'],
+ ['Kumbalangi Nights',2019,'m',135,2,'cozy think fg',0,1,'in','Prime Video','Four messy brothers in a fishing village learn to be a family.'],
+ ['Super Deluxe',2019,'m',176,3,'mind think laugh',0,1,'in','Netflix','Four interlocking Tamil stories that get stranger by the hour.'],
+ ['RRR',2022,'m',187,3,'thrill fg',1,0,'in','Netflix','Maximalist friendship epic — built to be watched loud with a crowd.'],
+ ['Zindagi Na Milegi Dobara',2011,'m',155,3,'fg rom laugh',1,0,'hi','Prime Video','Three friends, one Spanish road trip, a lot of life choices.'],
+ ['Lagaan',2001,'m',224,3,'fg think',1,0,'hi','Netflix','Villagers bet their taxes on a cricket match against the Raj.'],
+ ['Glass Onion',2022,'m',139,2,'laugh thrill',1,0,'en','Netflix','Benoit Blanc on a billionaire’s island. Pure popcorn whodunit.'],
+ ['Klaus',2019,'m',96,2,'cozy fg cry',1,1,'en','Netflix','Hand-drawn-looking animated Santa origin with real heart.'],
+ ['The Mitchells vs. the Machines',2021,'m',113,2,'laugh fg',1,0,'en','Netflix','A chaotic family road trip during a robot uprising.'],
+ ['Spirited Away',2001,'m',125,2,'mind cozy fg',1,0,'w','Netflix','Ghibli’s bathhouse of spirits — dreamy and unforgettable.'],
+ ['My Neighbor Totoro',1988,'m',86,2,'cozy fg',1,0,'w','Netflix','The gentlest film ever made. Perfect for little ones.'],
+ ['Coherence',2013,'m',89,2,'mind thrill',0,1,'en','Happy to rent','A dinner party, a comet, and reality starts to split.'],
+ ['Before Sunrise',1995,'m',101,2,'rom think',0,1,'en','Happy to rent','Two strangers, one night walking around Vienna, talking.'],
+ ['Panchayat',2020,'s',35,5,'cozy laugh fg',1,0,'hi','Prime Video','A city grad stuck as a village secretary. Comfort TV at its best.'],
+ ['Gullak',2019,'s',28,5,'cozy laugh cry',1,1,'hi','SonyLIV','Small-town family vignettes, short and tender.'],
+ ['Kota Factory',2019,'s',40,5,'think',1,0,'hi','Netflix','Black-and-white drama about IIT coaching-town pressure.'],
+ ['Aspirants',2021,'s',45,4,'think fg',1,1,'hi','Prime Video','Three friends, the UPSC exam, and what it costs them.'],
+ ['Scam 1992',2020,'s',50,4,'thrill think',0,0,'hi','SonyLIV','The rise and fall of Harshad Mehta. Gripping finance drama.'],
+ ['Rocket Boys',2022,'s',50,5,'think fg',1,1,'hi','SonyLIV','Bhabha and Sarabhai building India’s science dreams.'],
+ ['Paatal Lok',2020,'s',50,5,'thrill',0,0,'hi','Prime Video','A weary cop pulls a thread that goes very deep.'],
+ ['The Family Man',2019,'s',45,5,'thrill laugh',0,0,'hi','Prime Video','Spy by day, harried dad by night. Funny and tense.'],
+ ['Dark',2017,'s',55,5,'mind thrill scary',0,0,'w','Netflix','German time-travel puzzle box. Keep a notebook.'],
+ ['Kingdom',2019,'s',50,4,'scary thrill',0,1,'w','Netflix','Zombies in Joseon-era Korea. Political and terrifying.'],
+ ['Squid Game',2021,'s',55,5,'thrill',0,0,'w','Netflix','Deadly children’s games for a cash prize.'],
+ ['Stranger Things',2016,'s',55,5,'thrill scary fg',0,0,'en','Netflix','Kids, bikes and a monster in 80s Indiana.'],
+ ['Severance',2022,'s',50,5,'mind thrill',0,0,'en','Apple TV+','Workers whose office selves don’t know their home selves.'],
+ ['Ted Lasso',2020,'s',40,5,'fg laugh cozy cry',0,0,'en','Apple TV+','Relentless kindness vs. English football. A hug of a show.'],
+ ['Shrinking',2023,'s',33,5,'laugh cry cozy',0,1,'en','Apple TV+','A grieving therapist starts telling patients the truth.'],
+ ['Pachinko',2022,'s',55,5,'cry think rom',0,1,'w','Apple TV+','Four generations of a Korean family. Sweeping and moving.'],
+ ['The Bear',2022,'s',30,5,'thrill cry',0,0,'en','JioHotstar','A chef rescues his late brother’s sandwich shop. Stressful, beautiful.'],
+ ['Succession',2018,'s',60,5,'laugh think',0,0,'en','JioHotstar','A media dynasty knifing each other. Darkly hilarious.'],
+ ['Fleabag',2016,'s',26,4,'laugh cry rom',0,0,'en','Prime Video','Twelve perfect half-hours. Funny, then devastating.'],
+ ['Mindhunter',2017,'s',55,4,'thrill think',0,1,'en','Netflix','FBI agents invent criminal profiling. Chilling interviews.'],
+ ['Queer Eye',2018,'s',45,5,'fg cry cozy',1,0,'en','Netflix','Five experts, one makeover, guaranteed happy tears.'],
+ ['Somebody Feed Phil',2018,'s',50,5,'cozy fg',1,1,'en','Netflix','A delighted man eats his way around the world.'],
+ ['Don\'t Look Up',2021,'m',138,2,'sat dark',0,0,'en','Netflix','Two astronomers try to warn a distracted world about a planet-killing comet.'],
+ ['Mountainhead',2025,'m',109,2,'sat dark',0,1,'en','JioHotstar','Four tech billionaires hole up in a mountain retreat while the world burns.'],
+ ['Taskmaster',2015,'s',45,5,'laugh',0,1,'en','Free / YouTube','Comedians doing absurd tasks for a stern judge. Full episodes free.']
+];
+const SIG={'Laapataa Ladies':'All ages','12th Fail':'13+|mild language','Andhadhun':'16+|violence|sexual content','Tumbbad':'16+|gore|frightening scenes','Kumbalangi Nights':'13+|mild violence|alcohol','Super Deluxe':'18+|sexual content|violence|strong language','RRR':'13+|violence','Zindagi Na Milegi Dobara':'13+|mild language|alcohol','Lagaan':'All ages','Glass Onion':'13+|language|violence','Klaus':'All ages','The Mitchells vs. the Machines':'All ages','Spirited Away':'7+|mildly scary scenes','My Neighbor Totoro':'All ages','Coherence':'16+|language','Before Sunrise':'16+|language|sexual references','Panchayat':'13+|mild language','Gullak':'All ages','Kota Factory':'13+|mild language','Aspirants':'13+','Scam 1992':'16+|language','Rocket Boys':'13+|smoking','Paatal Lok':'18+|strong violence|strong language|sexual content','The Family Man':'16+|violence|language','Dark':'16+|violence|sexual content|disturbing themes','Kingdom':'18+|gore|violence','Squid Game':'18+|violence|gore|language','Stranger Things':'16+|violence|frightening scenes|language','Severance':'16+|language|disturbing themes','Ted Lasso':'16+|strong language','Shrinking':'16+|strong language|drug use','Pachinko':'16+|violence|sexual content','The Bear':'16+|strong language','Succession':'18+|strong language|sexual content|drug use','Fleabag':'18+|sexual content|strong language','Mindhunter':'18+|disturbing themes|violence|language','Queer Eye':'13+|mild language','Somebody Feed Phil':'All ages','Taskmaster':'13+|mild language','Don\'t Look Up':'16+|strong language|sexual references','Mountainhead':'16+|strong language'};
+const NT={'Laapataa Ladies':'warm sat girl fam','12th Fail':'game real tear heavy','Andhadhun':'edge ride dark','Tumbbad':'gore period dark epic','Kumbalangi Nights':'warm boy cocoa','Super Deluxe':'dark mind ride heavy','RRR':'epic period boy ride','Zindagi Na Milegi Dobara':'boy warm cuff','Lagaan':'game period fam epic heavy','Glass Onion':'sat edge','Klaus':'warm fam cocoa','The Mitchells vs. the Machines':'fam warm sat','Spirited Away':'epic fam mind','My Neighbor Totoro':'fam cocoa warm','Coherence':'mind edge','Before Sunrise':'cuff','Panchayat':'warm cocoa sat','Gullak':'fam warm cocoa','Kota Factory':'tween heavy','Aspirants':'boy game','Scam 1992':'real ride period heavy suits','Rocket Boys':'real period game','Paatal Lok':'dark edge gore heavy','The Family Man':'edge ride spy','Dark':'scifi mind dark','Kingdom':'gore period epic','Squid Game':'gore dark ride','Stranger Things':'scifi tween boy','Severance':'scifi mind sat suits','Ted Lasso':'warm game boy','Shrinking':'warm tear','Pachinko':'period novel tear girl heavy','The Bear':'ride tear','Succession':'sat dark heavy suits','Fleabag':'girl steam sat tear','Mindhunter':'dark real heavy spy','Queer Eye':'warm real tear','Somebody Feed Phil':'cocoa warm real','Taskmaster':'sat','Don\'t Look Up':'sat dark heavy doom','Mountainhead':'sat dark'};
+DB0.forEach(a=>{if(NT[a[0]])a[5]=NT[a[0]]});
+const DB=DB0.map(a=>{const s=(SIG[a[0]]||'').split('|');return {t:a[0],y:a[1],k:a[2],ep:a[3],b:a[4],m:a[5].split(' '),f:a[6],g:a[7],l:a[8],p:a[9],d:a[10],age:s[0]||'',flags:s.slice(1)}});
+
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const log=$('#log');
+let P={},hist=[],shown=[],busy=false,sample=null,wl=[],T={seen:[],no:[]};
+try{T=Object.assign(T,JSON.parse(localStorage.getItem('reel-taste')||'{}'))}catch(e){}
+const saveT=()=>{try{localStorage.setItem('reel-taste',JSON.stringify(T))}catch(e){}};
+const norm=t=>String(t||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+const blocked=t=>T.seen.some(x=>norm(x)===norm(t))||T.no.some(x=>norm(x.t)===norm(t));
+try{wl=JSON.parse(localStorage.getItem('reel-wl')||'[]')}catch(e){}
+try{const r=localStorage.getItem('reel-region');if(r)$('#region').value=r}catch(e){}
+
+function scroll(){requestAnimationFrame(()=>{log.scrollTop=log.scrollHeight})}
+function say(text,who='bot'){const d=document.createElement('div');d.className='m '+who;d.textContent=text;log.append(d);hist.push({r:who,t:text});scroll();return d}
+
+function ask(i){
+  const s=STEPS[i];if(!s){finishQs();return}
+  say(s.q);
+  const w=document.createElement('div');w.className='chips';w.setAttribute('role','group');
+  const sel=new Set(s.m?(P[s.id]||[]):[]);
+  w.innerHTML=s.o.map(o=>`<button class="chip" aria-pressed="${sel.has(o)}">${esc(o)}</button>`).join('')+
+    (s.m?'<button class="chip go">Done</button>':'')+'<button class="chip">Skip</button>';
+  w.addEventListener('click',e=>{
+    const b=e.target.closest('button');if(!b||w.classList.contains('done'))return;
+    const v=b.textContent;
+    if(v==='Skip'){w.classList.add('done');say('Skip','me');next(i);return}
+    if(s.m&&v!=='Done'){const on=b.getAttribute('aria-pressed')!=='true';if(on&&s.id==='mood'&&w.querySelectorAll('[aria-pressed=true]').length>=3)return;b.setAttribute('aria-pressed',on);return}
+    if(s.m){P[s.id]=[...w.querySelectorAll('[aria-pressed=true]')].map(x=>x.textContent);w.classList.add('done');say(P[s.id].join(', ')||'Skip','me')}
+    else{P[s.id]=v;b.setAttribute('aria-pressed','true');w.classList.add('done');say(v,'me')}
+    prof();next(i);
+  });
+  log.append(w);scroll();
+}
+let reask=-1;
+function next(i){if(reask>=0){reask=-1;say('Updated. Tap Recommend on your ticket, or type anything.');return}ask(i+1)}
+function finishQs(){say('Got it — pulling tickets for you…');recommend()}
+
+function prof(){
+  $('#prof').innerHTML=STEPS.map((s,i)=>{const v=P[s.id];const t=Array.isArray(v)?v.join(', '):v;
+    return `<button class="row" data-i="${i}"><b>${LBL[s.id]}</b><span>${esc(t||'—')}</span></button>`}).join('');
+}
+$('#prof').addEventListener('click',e=>{const b=e.target.closest('.row');if(!b||busy)return;reask=+b.dataset.i;ask(reask)});
+
+function score(x){
+  let s=0,why=[];const ms=[].concat(P.mood||[]).map(m=>MOOD[m]).filter(Boolean),c=P.time;
+  if(P.kind==='Movie'&&x.k!=='m')return -99;if(P.kind==='Series'&&x.k!=='s')return -99;
+  if(ms.some(m=>['warm','cocoa','cuff','fam','tween'].includes(m))&&!ms.some(m=>['edge','dark','gore','ride'].includes(m))&&x.m.some(t=>['dark','gore'].includes(t)))return -99;
+  if(ms.includes('steam')&&(P.who==='Family with kids'||P.place==='Family living room'))return -99;
+  if(ms.length){const hit=ms.filter(m=>x.m.includes(m)).length;if(!hit)return -99;s+=4+3*hit;why.push([].concat(P.mood).filter(m=>x.m.includes(MOOD[m])).join(' + ').toLowerCase())}
+  if(c){const i=STEPS[3].o.indexOf(c);
+    if(i===0){x.k==='s'&&x.ep<=35?(s+=4,why.push('short episodes')):x.k==='m'&&x.ep<=95?s+=1:s-=3}
+    if(i===1){x.k==='m'&&x.ep<=140?(s+=4,why.push('fits one evening')):x.k==='m'?s+=1:s-=2}
+    if(i===2){x.k==='m'?(s+=3,x.ep>150&&(s+=2,why.push('a proper epic'))):s-=1}
+    if(i===3){x.b===4?(s+=4,why.push('one-weekend binge')):x.k==='s'?s+=1:s-=1}
+    if(i===4){x.b===5?(s+=4,why.push('several seasons to sink into')):s-=2}}
+  const pl=P.place;
+  if(pl==='Commute / phone'){x.ep<=40?(s+=2,why.push('phone-friendly length')):s-=2}
+  if(pl==='In bed, late night'&&x.m.some(t=>['cocoa','mind','dark'].includes(t)))s+=1;
+  if(pl==='On a flight'&&x.k==='m'&&x.ep<=140)s+=1;
+  if(pl==='Friends over'&&x.m.some(t=>['sat','edge','ride','gore'].includes(t))){s+=2;why.push('good with a crowd')}
+  if(pl==='Family living room'||P.who==='Family with kids'){x.f?(s+=3,why.push('family-safe')):s-=12}
+  if(P.who==='With a partner'&&x.m.some(t=>['cuff','steam','warm','edge'].includes(t)))s+=1;
+  if(P.who==='Group of friends'&&x.m.some(t=>['sat','ride','boy'].includes(t)))s+=1;
+  const sub=P.subs||[];
+  if(sub.length){sub.includes(x.p)?(s+=3,why.push('on '+x.p)):s-=4}
+  if(P.disc==='Hidden gem'){x.g?(s+=3,why.push('under-the-radar')):s-=1}
+  if(P.disc==='Mainstream hit'&&!x.g)s+=2;
+  const L={English:'en',Hindi:'hi','Other Indian languages':'in','World cinema':'w'}[P.lang];
+  if(L)x.l===L?s+=2:s-=3;
+  return {s:s+Math.random()*.6,why};
+}
+function local(){
+  const r=DB.filter(x=>!shown.includes(x.t)&&!blocked(x.t)).map(x=>({x,...score(x)})).filter(o=>o.s>-50).sort((a,b)=>b.s-a.s).slice(0,5);
+  return r.map(({x,why})=>({title:x.t,year:x.y,kind:x.k==='m'?'Movie':'Series',
+    length:x.k==='m'?`${Math.floor(x.ep/60)}h ${x.ep%60}m`:`~${x.ep}-min episodes`,where:x.p,gem:!!x.g,age:x.age,flags:x.flags,
+    why:x.d+(why.length?` Picked for: ${why.slice(0,3).join(', ')}.`:'')}));
+}
+
+function profText(){return STEPS.map(s=>{const v=P[s.id];return `${LBL[s.id]}: ${Array.isArray(v)?v.join(', ')||'not given':v||'not given'}`}).join('\n')+`\nRegion: ${$('#region').value}`}
+const MDEF={'Warm & Fuzzy':'heartwarming, kind, feel-good; leaves you smiling','Tear-jerker':'emotional and cathartic; you will cry','Mind-bending Madness':'puzzles, twists, unreliable reality, needs your full attention','Edge of my Seat':'thriller, suspense or action with high tension','Hot Chocolate Weather':'cozy comfort watch for a rainy or cold night: gentle, low-stakes, soothing; no heavy violence or bleakness','Cuffing Season':'romantic, swoony, date-night love stories and romcoms','Steamy Romance':'sensual, sexually charged adult romance (18+); acclaimed mainstream films and series only','Tween Drama':'teen and high-school drama: friendships, crushes, growing up','Epic Fables':'fantasy, myth and legend on a grand scale','Periodic Tales':'period pieces set in a past era: costume dramas, historical stories','Sci-fi Saga':'science fiction: space, future, tech, time travel','Novel-ism':'adapted from a novel or book, faithful and literary','Dark & Darker':'bleak, morally grey, noir, disturbing or pitch-black comedy','Gore Lore':'horror with graphic blood, body horror or brutal violence, for fans of it','Satire & Parody':'sharp comedy that mocks power, politics, tech billionaires, the rich, media or genres; e.g. Don\'t Look Up, Mountainhead, Triangle of Sadness, The Menu, Dr. Strangelove, Jojo Rabbit, Succession, Veep','Rollercoaster Ride':'wildly eventful, twisty, big swings in tone, never lets up','Happy Sweet Family':'wholesome, all-ages fun the whole family can watch together','Big Girl Pants':'women-led stories of strong, complex, ambitious women taking charge','Big Boy Band':'male friendship, brotherhood and bromance ensembles','Game-changers':'sports, underdogs and inspiring stories of people who changed the game','Real-to-Reel':'true stories: biopics, based-on-real-events dramas and documentaries','Heavy Hitters':'serious, weighty, acclaimed dramas: prestige and awards-calibre films and series that stay with you for days','Doomsday Popcorn':'big, loud end-of-the-world blockbusters: asteroids, alien invasions, disasters, heroic last stands; e.g. Armageddon, Independence Day, 2012, Twister, Deep Impact, San Andreas, Godzilla','Boardroom Brawls':'corporate, legal and power-play dramas: law firms, courtrooms, boardrooms, hedge funds, politics; e.g. Suits, The Good Wife, Billions, Succession, Industry, The Morning Show, Damages','Spy Games':'espionage, CIA, FBI, intelligence agencies, double agents, undercover ops; e.g. Homeland, The Americans, Slow Horses, The Bourne Identity, Tinker Tailor Soldier Spy, The Family Man, Mission: Impossible'};
+const TLIM=[{max:35,txt:'each episode or the whole film 35 minutes or less'},{max:140,movieOnly:1,txt:'a movie of 140 minutes or less, or a miniseries of short episodes'},{txt:'long films are welcome'},{txt:'a series with one season of roughly 6-10 episodes, or a short limited series'},{txt:'a series with several seasons'}];
+function verify(list){
+  const ms=[].concat(P.mood||[]),ti=STEPS[3].o.indexOf(P.time),kids=P.who==='Family with kids'||P.place==='Family living room',rej=[];
+  const ok=(list||[]).filter(p=>{
+    const why=r=>{rej.push(`${p.title}: ${r}`);return false};
+    if(!p||!p.title)return false;
+    if(shown.some(s=>norm(s)===norm(p.title))||blocked(p.title))return why('already shown or rejected');
+    if(P.kind==='Movie'&&/series/i.test(p.kind))return why('user wants a movie');
+    if(P.kind==='Series'&&/movie/i.test(p.kind))return why('user wants a series');
+    const mn=+p.minutes||0,f=p.fit||{};
+    if(ti===0&&mn>40)return why(`too long (${mn} min) for a quick bite`);
+    if(ti===1&&/movie/i.test(p.kind)&&mn>150)return why(`too long (${mn} min) for one evening`);
+    if(kids&&!/all ages|7\+/i.test(p.age||''))return why(`rated ${p.age}, not for kids`);
+    if(ms.length&&(+f.mood||0)<4)return why(`weak fit for ${ms.join(' + ')} (mood score ${f.mood||'?'})`);
+    if(['time','company','place'].some(k=>f[k]!==undefined&&+f[k]<3))return why('poor fit for time, company or place');
+    return true});
+  ok.forEach(p=>{const f=p.fit||{},v=['mood','time','company','place'].map(k=>+f[k]||3);p.match=Math.round(v.reduce((a,b)=>a+b,0)/v.length*20)});
+  ok.forEach(p=>{p.inplan=inPlans(p)});ok.sort((a,b)=>(b.inplan-a.inplan)||(b.match-a.match));return {ok,rej};
+}
+async function askClaude(extra,retry){
+  const today=new Date().toLocaleDateString('en-CA'),ms=[].concat(P.mood||[]),ti=STEPS[3].o.indexOf(P.time);
+  const convo=hist.slice(-10).map(h=>(h.r==='me'?'User: ':'Obi: ')+h.t).join('\n');
+  const prompt=`You are Obi, the warm, witty and very discerning movie & TV recommendation chatbot of Plot Luck. Today is ${today}.
+USER PREFERENCES
+${profText()}
+${ms.length?`MOOD — the most important constraint. Every pick must strongly deliver ALL of: ${ms.map(m=>`${m} (${MDEF[m]})`).join('; ')}. Never let a title's fame override fit: e.g. a war epic is not Hot Chocolate Weather or Warm & Fuzzy, however beloved.`:''}
+${ti>=0?`TIME: ${TLIM[ti].txt}.`:''}
+${P.who==='Family with kids'||P.place==='Family living room'?'KIDS PRESENT: only All ages or 7+ titles.':''}
+TASTE MEMORY — never suggest: ${[...T.seen,...T.no.map(x=>x.t)].join('; ')||'none'}.
+Disliked before (learn from the reasons): ${T.no.slice(-12).map(x=>`${x.t} (${x.r})`).join('; ')||'none'}.
+Liked / saved: ${wl.map(x=>x.title).slice(-12).join('; ')||'none'}.
+Already shown this session: ${shown.join('; ')||'none'}.
+Recent conversation:
+${convo}
+${extra?'Latest user message (takes priority): '+extra:''}
+${retry?`YOUR PREVIOUS PICKS WERE REJECTED by the checker: ${retry}. Choose different titles that truly fit.`:''}
+Draw from the whole world of film and TV, any country or era. "where" must be the subscription service the title ACTUALLY streams on in ${$('#region').value} (e.g. Wolfwalkers → Apple TV+), even if the user doesn't have it — never write "Rent or buy" for a title that streams on a subscription service. Use "Rent or buy" only when it is on no subscription service there. Prefer titles on the user's listed plans, but report availability truthfully.
+Before answering, privately judge each candidate honestly against every preference; give low scores when it doesn't fit — scores are checked.
+Answer ONLY with JSON:
+{"reply":"1-3 friendly sentences; never state how many picks there are","picks":[{"title":"","year":2020,"kind":"Movie or Series","genre":"main genres","minutes":95,"length":"e.g. 1h 35m, or 1 season · 8 × 30-min eps","where":"the one service it streams on: Netflix, Prime Video, JioHotstar, SonyLIV, ZEE5, Apple TV+, Disney+, HBO Max, Hulu, Paramount+, Peacock, Stan, Binge, BBC iPlayer, ITVX, SBS On Demand, Crunchyroll, MUBI, YouTube, or Rent or buy","gem":false,"age":"All ages, 7+, 13+, 16+ or 18+","flags":["explicit-content signals, short lowercase: violence, gore, strong language, sexual content, nudity, drug use, smoking, frightening scenes, disturbing themes; [] if none"],"fit":{"mood":1,"time":1,"company":1,"place":1},"why":"1-2 sentences tying it to their mood, place, time and company"}]}
+"minutes" = film runtime, or typical episode length for series. "fit" scores are 1-5.
+Give 8 candidates, unless the message needs no picks or you must ask one clarifying question (then "picks":[]).`;
+  const r=await sample(prompt,{cache:false,modelTier:'default'});
+  const t=r.text||'',a=t.indexOf('{'),b=t.lastIndexOf('}');
+  try{return JSON.parse(t.slice(a,b+1))}catch(e){if(r.truncated||a<0)throw {code:r.truncated?'reply_cut_off':'no_json'};return {reply:t.trim(),picks:[]}}
+}
+
+async function recommend(extra){
+  if(busy)return;busy=true;$('#sb').disabled=true;$('#go').disabled=true;
+  const ty=document.createElement('div');ty.className='typing';ty.textContent='Obi is thinking…';log.append(ty);scroll();
+  let res;
+  if(sample){
+    try{res=await askClaude(extra);
+      if((res.picks||[]).length){let v=verify(res.picks);
+        if(v.ok.length<3){ty.textContent='Double-checking those picks…';const r2=await askClaude(extra,v.rej.slice(0,8).join('; '));const v2=verify(r2.picks);
+          if(v2.ok.length>=v.ok.length){res.reply=r2.reply||res.reply;v=v2}}
+        res.picks=v.ok.slice(0,8);
+        const n=res.picks.length,W=['zero','one','two','three','four','five','six','seven','eight','nine','ten'];
+        const fix=(num,cap)=>{let s=/^\d/.test(num)?String(n):(W[n]||String(n));return cap&&/^[a-z]/.test(s)?s[0].toUpperCase()+s.slice(1):s};
+        res.reply=String(res.reply||'').replace(/\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten)(\s+(?:[\w-]+\s+){0,3}?)(picks?|titles?|options?|films?|movies?|shows?|series|recommendations?|gems?|watches?)\b/gi,(m,num,mid,noun)=>fix(num,/^[A-Z]/.test(num))+mid+noun)
+          .replace(/\b(these|all|the|my|top)\s+(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\b/gi,(m,w,num)=>w+' '+fix(num,false));
+        if(!res.picks.length)res.reply='I couldn’t find anything that truly fits all of that — try loosening one preference (time or subscriptions are usually the tightest).'}
+    }catch(e){
+      if(e&&e.code==='not_granted'){sample=null;mode()}
+      lastErr=(e&&(e.code||e.message))||'unknown error';mode();
+      res={reply:`Obi’s AI brain didn’t answer (${lastErr}). Here are picks from my built-in shelf for now — tap “Retry” at the top to try again.`,picks:local()};
+    }
+  }else{
+    res=extra?{reply:'I’m in offline mode, so I can’t read free text — but tweak your ticket and I’ll re-pick. Here’s what fits your settings:',picks:local()}
+             :{reply:'Here’s what fits. Tap “More like this” or change anything on your ticket.',picks:local()};
+  }
+  ty.remove();
+  say(res.reply||'Here you go.');
+  const picks=(res.picks||[]).slice(0,6);
+  if(picks.length)tickets(picks);
+  else if(!sample&&!(res.picks||[]).length)say('Nothing left that fits — try loosening a preference.');
+  busy=false;$('#sb').disabled=false;$('#go').disabled=false;
+}
+
+function jw(t){return `https://www.google.com/search?q=${encodeURIComponent(t+' where to watch '+$('#region').value)}`}
+const PL=[[/netflix/i,'Netflix','https://www.netflix.com/search?q='],[/prime|amazon/i,'Prime Video','https://www.primevideo.com/search?phrase='],
+ [/hotstar|jiocinema/i,'JioHotstar','https://www.hotstar.com/in/explore?search_query='],[/sony/i,'SonyLIV','https://www.sonyliv.com/search?searchTerm='],
+ [/zee5/i,'ZEE5','https://www.zee5.com/search?q='],[/apple/i,'Apple TV','https://tv.apple.com/search?term='],[/disney/i,'Disney+','https://www.disneyplus.com/search?q='],
+ [/max|hbo/i,'HBO Max','https://play.hbomax.com/search?q='],[/hulu/i,'Hulu','https://www.hulu.com/search?q='],[/mubi/i,'MUBI','https://mubi.com/en/search/films?query='],
+ [/^stan/i,'Stan','https://www.stan.com.au/search?q='],[/binge/i,'Binge','https://binge.com.au/search?q='],[/iplayer|bbc/i,'BBC iPlayer','https://www.bbc.co.uk/iplayer/search?q='],
+ [/itv/i,'ITVX','https://www.itv.com/watch/search?q='],[/channel 4/i,'Channel 4','https://www.channel4.com/search?q='],[/paramount/i,'Paramount+','https://www.paramountplus.com/search/?q='],
+ [/peacock/i,'Peacock','https://www.peacocktv.com/search?q='],[/crunchyroll/i,'Crunchyroll','https://www.crunchyroll.com/search?q='],[/crave/i,'Crave','https://www.crave.ca/en/search?q='],
+ [/sbs/i,'SBS On Demand','https://www.sbs.com.au/ondemand/search?q='],[/abc iview|iview/i,'ABC iview','https://iview.abc.net.au/search?keyword='],[/tubi/i,'Tubi','https://tubitv.com/search/'],
+ [/lionsgate/i,'Lionsgate Play','https://www.lionsgateplay.com/search?q='],[/hoichoi/i,'hoichoi','https://www.hoichoi.tv/search?q='],[/\baha\b/i,'aha','https://www.aha.video/search?q='],
+ [/sun ?nxt/i,'Sun NXT','https://www.sunnxt.com/search?q='],[/youtube|free/i,'YouTube','https://www.youtube.com/results?search_query=']];
+function go(p){const q=encodeURIComponent(p.title),w=String(p.where||'').trim(),m=PL.find(x=>x[0].test(w));
+  if(m)return {l:'Watch on '+m[1],u:m[2]+q,svc:m[1]};
+  if(w&&!/rent|buy/i.test(w))return {l:'Watch on '+w,u:'https://www.google.com/search?q='+encodeURIComponent(`watch ${p.title} on ${w}`),svc:w};
+  return {l:'Rent or buy',u:jw(p.title),svc:''}}
+function inPlans(p){const s=P.subs||[];if(!s.length)return true;const g=go(p).svc;
+  return s.some(x=>x==='Happy to rent'?!g:(PL.find(r=>r[0].test(x))||[])[1]===g)}
+const yt=p=>'https://www.youtube.com/results?search_query='+encodeURIComponent(`${p.title} ${p.year||''} official trailer`);
+function sig(p){const a=String(p.age||''),n=parseInt(a)||0,c=n>=18?'a2':n>=16?'a1':'a0';if(!a)return '';
+  return `<div class="sig" aria-label="Content signals"><span class="age ${c}">${esc(a)}</span></div>`}
+const QUIPS=['May the Flicks Be With You','You Had Me at Cinema','Here’s Looking at You, Flick','I’ll Be Back… for the Sequel','Show Me the Movies!','Houston, We Have a Watchlist','To Infinity and Beyond the Credits','Keep Your Friends Close and Your Popcorn Closer','You’re Gonna Need a Bigger Couch','Frankly, My Dear, I Don’t Give a Spoiler','Life Is Like a Box of Movies','Go Ahead, Make My Movie Night','Elementary, My Dear Watcher','Say Hello to My Little Watchlist','There’s No Place Like Home Cinema','I Feel the Need — the Need for Screen','Nobody Puts Popcorn in a Corner','Just Keep Streaming','Why So Serious? Press Play.','Bond. Binge Bond.'];
+let qbag=[];
+function quip(){if(!qbag.length)qbag=QUIPS.map(q=>[Math.random(),q]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
+  const d=document.createElement('div');d.className='quip';d.textContent=qbag.pop();const s=document.createElement('small');s.textContent='— Obi';d.append(s);log.append(d);scroll()}
+function tickets(picks){
+  const w=document.createElement('div');w.className='tix';
+  picks.forEach(p=>shown.push(String(p.title)));
+  w.innerHTML=picks.map((p,i)=>`<article class="tk" data-i="${i}"><div class="top">
+    <h3><a href="${esc(go(p).u)}" target="_blank" rel="noopener">${esc(p.title)}</a></h3><div class="meta">${esc([p.year,p.kind,p.length].filter(Boolean).join(' · '))}</div>
+    <div class="tags">${p.where&&!inPlans(p)?'<span class="fl">not in your plans</span>':''}${p.gem?'<span class="tg g">Hidden gem</span>':''}${p.match?`<span class="tg">${p.match}% match</span>`:''}${String(p.genre||'').split(/\s*(?:[,/|·;]|\s&\s|\sand\s)\s*/i).filter(Boolean).map(g=>`<span class="fl">${esc(g)}</span>`).join('')}</div>
+    ${sig(p)}
+    <p class="why">${esc(p.why)}</p><a class="wb" href="${esc(go(p).u)}" target="_blank" rel="noopener">${esc(go(p).l)} ↗</a>
+    <div class="lk"><a class="ww" href="${esc(yt(p))}" target="_blank" rel="noopener">▶ Trailer</a></div></div>
+    <div class="stub"><button data-a="save" aria-pressed="${wl.some(x=>x.title===p.title)}">${wl.some(x=>x.title===p.title)?'Saved':'Save'}</button><button data-a="more">More like this</button><button data-a="no">Not for me</button></div></article>`).join('');
+  w.addEventListener('click',e=>{
+    const b=e.target.closest('button');if(!b)return;const p=picks[+b.closest('.tk').dataset.i];
+    if(b.dataset.a==='save'){const on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on);b.textContent=on?'Saved':'Save';
+      wl=on?[...wl.filter(x=>x.title!==p.title),{title:p.title,year:p.year||'',where:p.where||'',done:false}]:wl.filter(x=>x.title!==p.title);saveWl()}
+    if(b.dataset.a==='more'){const m=`More like ${p.title}, please.`;say(m,'me');
+      if(sample)recommend(m);else{const x=DB.find(d=>d.t===p.title);if(x){P.mood=Object.keys(MOOD).filter(k=>x.m.slice(0,2).includes(MOOD[k]));prof()}recommend()}}
+    if(b.dataset.a==='no'){b.closest('.tk').style.opacity=.35;reasons(p)}
+  });
+  log.append(w);quip();
+}
+
+function reasons(p){
+  say(`What was off about ${p.title}? I’ll remember it.`);
+  const w=document.createElement('div');w.className='chips';
+  const R=['Wrong mood','Too intense / violent','Not funny enough','Too slow','Too long','Already seen it','Just not my taste'];
+  w.innerHTML=R.map(r=>`<button class="chip">${esc(r)}</button>`).join('');
+  w.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||w.classList.contains('done'))return;
+    const r=b.textContent;b.setAttribute('aria-pressed','true');w.classList.add('done');
+    if(r==='Already seen it')T.seen.push(p.title);else T.no.push({t:p.title,r});
+    T.seen=T.seen.slice(-200);T.no=T.no.slice(-100);saveT();drawT();
+    const m=`Not ${p.title} — ${r.toLowerCase()}.`;say(m,'me');recommend(sample?m:undefined)});
+  log.append(w);scroll();
+}
+function saveWl(){try{localStorage.setItem('reel-wl',JSON.stringify(wl))}catch(e){}drawWl()}
+function drawT(){const n=T.seen.length+T.no.length;$('#forget').textContent=n?`Obi remembers ${n} title${n>1?'s':''} you passed on · Forget`:''}
+$('#forget').addEventListener('click',()=>{T={seen:[],no:[]};saveT();drawT();say('Done — I’ve forgotten the titles you passed on.')});
+function drawWl(){drawT();
+  const order=wl.map((x,i)=>[x,i]).sort((a,b)=>(a[0].done?1:0)-(b[0].done?1:0));
+  const d=wl.filter(x=>x.done).length;$('#wls').textContent=wl.length?`${wl.length-d} to watch · ${d} watched — tap a title to open it`:'';
+  $('#wl').innerHTML=wl.length?order.map(([x,i])=>{const g=go(x);
+    return `<li class="${x.done?'dn':''}"><button class="ck" data-c="${i}" aria-pressed="${!!x.done}" aria-label="Mark ${esc(x.title)} watched">${x.done?'✓':''}</button><a href="${esc(g.u)}" target="_blank" rel="noopener" title="${esc(g.l)}">${esc(x.title)}${x.where?` <span class="note">· ${esc(x.where)}</span>`:''}</a><button data-i="${i}" aria-label="Remove ${esc(x.title)}">✕</button></li>`}).join('')
+    :'<li class="empty" style="border:0">Save picks here to watch later.</li>'}
+$('#wl').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.c!==undefined){const x=wl[+b.dataset.c];x.done=!x.done;saveWl();return}
+  wl.splice(+b.dataset.i,1);saveWl()});
+
+$('#f').addEventListener('submit',e=>{e.preventDefault();const v=$('#q').value.trim();if(!v||busy)return;$('#q').value='';say(v,'me');recommend(v)});
+$('#go').addEventListener('click',()=>{say('Recommend something.','me');recommend()});
+$('#reset').addEventListener('click',()=>{if(busy)return;P={};hist=[];shown=[];reask=-1;log.innerHTML='';prof();ask(0)});
+$('#region').addEventListener('change',e=>{try{localStorage.setItem('reel-region',e.target.value)}catch(x){}});
+let lastErr='';
+function mode(){const on=!!sample&&!lastErr;$('#st').classList.toggle('on',on);$('#stt').textContent=on?'Obi is online':(sample?'Obi hiccup — retry':'Built-in list only');$('#mode').textContent=sample?'Picks by Obi, powered by Claude. Streaming catalogs change — check the app before you settle in.':'Offline mode: picks come from a built-in shelf of ~40 titles (availability as last known in India). Check the app before you settle in.'}
+
+prof();drawWl();mode();ask(0);
+async function api(prompt){
+  const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),58000);
+  try{const r=await fetch('/api/obi',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({prompt}),signal:ctl.signal});
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok)throw {code:j.error||('http_'+r.status)};
+    if(!String(j.text||'').trim())throw {code:'empty_reply'};
+    return {text:String(j.text||''),truncated:!!j.truncated}}
+  catch(e){throw e&&e.code?e:{code:e&&e.name==='AbortError'?'timeout':'network'}}
+  finally{clearTimeout(t)}
+}
+async function connect(test){
+  $('#stt').textContent='Waking Obi…';
+  try{const r=await fetch('/api/obi',{method:'GET'});const j=await r.json();sample=j.ok?api:null;lastErr=j.ok?'':'not configured'}
+  catch(e){sample=null}
+  if(test)say(sample?'Obi is back online — picks now come from the whole world of film and TV.':'Obi’s AI brain is offline right now, so I’ll use my built-in shelf.');
+  mode();
+}
+$('#conn').addEventListener('click',()=>{lastErr='';connect(true)});
+connect(false);
+}
+</script>
+</body></html>

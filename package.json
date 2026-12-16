@@ -1,0 +1,8 @@
+{
+  "name": "plot-luck",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "echo Plot Luck has no build step"
+  }
+}
